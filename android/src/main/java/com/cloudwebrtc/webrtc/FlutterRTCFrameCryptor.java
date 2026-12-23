@@ -190,6 +190,12 @@ public class FlutterRTCFrameCryptor {
 
         if(type.equals("sender")) {
             RtpSender rtpSender = pco.getRtpSenderById(rtpSenderId);
+            // Gone when the peer connection was renegotiated or rebuilt
+            // meanwhile (a reconnect); the native factory dereferences it.
+            if (rtpSender == null) {
+                result.error("frameCryptorFactoryCreateFrameCryptorFailed", "Error: sender not found!", null);
+                return;
+            }
 
             FrameCryptor frameCryptor = FrameCryptorFactory.createFrameCryptorForRtpSender(stateProvider.getPeerConnectionFactory(),
                     rtpSender,
@@ -206,6 +212,10 @@ public class FlutterRTCFrameCryptor {
             result.success(paramsResult.toMap());
         } else if(type.equals("receiver")) {
             RtpReceiver rtpReceiver = pco.getRtpReceiverById(rtpReceiverId);
+            if (rtpReceiver == null) {
+                result.error("frameCryptorFactoryCreateFrameCryptorFailed", "Error: receiver not found!", null);
+                return;
+            }
 
             FrameCryptor frameCryptor = FrameCryptorFactory.createFrameCryptorForRtpReceiver(stateProvider.getPeerConnectionFactory(),
                     rtpReceiver,
