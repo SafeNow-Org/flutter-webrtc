@@ -196,6 +196,12 @@ public class FlutterRTCFrameCryptor {
                 result.error("frameCryptorFactoryCreateFrameCryptorFailed", "Error: sender not found!", null);
                 return;
             }
+            // A sender whose track a reconnect detached: the native factory
+            // reads the track's kind without checking it (SIGSEGV).
+            if (rtpSender.track() == null) {
+                result.error("frameCryptorFactoryCreateFrameCryptorFailed", "Error: sender has no track!", null);
+                return;
+            }
 
             FrameCryptor frameCryptor = FrameCryptorFactory.createFrameCryptorForRtpSender(stateProvider.getPeerConnectionFactory(),
                     rtpSender,
