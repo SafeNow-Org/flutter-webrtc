@@ -588,11 +588,16 @@ public class GetUserMediaImpl {
         info.fps = DEFAULT_FPS;
         info.isScreenCapture = true;
         info.capturer = videoCapturer;
+        info.videoSource = videoSource;
 
         videoCapturer.startCapture(info.width, info.height, info.fps);
         Log.d(TAG, "OrientationAwareScreenCapturer.startCapture: " + info.width + "x" + info.height + "@" + info.fps);
 
         mVideoCapturers.put(trackId, info);
+        // Registered like the camera's, so removeVideoCapturer disposes it: each helper owns a
+        // thread with its own EGL context, and a leaked one per screen share used up the
+        // process's EGL contexts after an hour of sharing ("Failed to create EGL context").
+        mSurfaceTextureHelpers.put(trackId, surfaceTextureHelper);
 
         displayTrack = pcFactory.createVideoTrack(trackId, videoSource);
 
@@ -1032,6 +1037,12 @@ public class GetUserMediaImpl {
                     helper.stopListening();
                     helper.dispose();
                     mSurfaceTextureHelpers.remove(id);
+                }
+                // The source holds the capturer's frame buffers (full-screen ones for a screen
+                // share). This releases only our reference: a track still using it keeps it.
+                if (info.videoSource != null) {
+                    info.videoSource.dispose();
+                    info.videoSource = null;
                 }
             }
         }
