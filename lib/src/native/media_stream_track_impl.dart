@@ -6,18 +6,41 @@ import 'package:path_provider/path_provider.dart';
 import 'package:webrtc_interface/webrtc_interface.dart';
 
 import '../helper.dart';
+import 'event_channel.dart';
 import 'utils.dart';
 
 class MediaStreamTrackNative extends MediaStreamTrack {
   MediaStreamTrackNative(this._trackId, this._label, this._kind, this._enabled,
       this._peerConnectionId,
-      [this.settings_ = const {}]);
+      [this.settings_ = const {}]) {
+    if (_peerConnectionId == 'local') _watchEnded(this);
+  }
 
   factory MediaStreamTrackNative.fromMap(
       Map<dynamic, dynamic> map, String peerConnectionId) {
     return MediaStreamTrackNative(map['id'], map['label'], map['kind'],
         map['enabled'], peerConnectionId, map['settings'] ?? {});
   }
+
+  /// Local tracks by id, told when the platform ends one on its own: Android
+  /// stops a screen capture when the user taps "Stop sharing" or the app's
+  /// mediaProjection service goes away, and the track then carries no
+  /// picture any more.
+  static final Map<String, WeakReference<MediaStreamTrackNative>> _local = {};
+  // One listener for the app's lifetime, like the event channel itself.
+  // ignore: cancel_subscriptions
+  static StreamSubscription<Map<String, dynamic>>? _endedEvents;
+
+  static void _watchEnded(MediaStreamTrackNative track) {
+    _local[track._trackId] = WeakReference(track);
+    _endedEvents ??=
+        FlutterWebRTCEventChannel.instance.handleEvents.stream.listen((event) {
+      final ended = event['mediaStreamTrackEnded'];
+      if (ended == null) return;
+      _local.remove(ended['trackId'])?.target?.onEnded?.call();
+    });
+  }
+
   final String _trackId;
   final String _label;
   final String _kind;
@@ -124,6 +147,7 @@ class MediaStreamTrackNative extends MediaStreamTrack {
 
   @override
   Future<void> stop() async {
+    if (_local[_trackId]?.target == this) _local.remove(_trackId);
     await WebRTC.invokeMethod(
       'trackDispose',
       <String, dynamic>{'trackId': _trackId},

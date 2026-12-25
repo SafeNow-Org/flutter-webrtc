@@ -82,6 +82,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
+import io.flutter.plugin.common.EventChannel;
 import io.flutter.plugin.common.MethodChannel.Result;
 
 /**
@@ -533,6 +534,7 @@ public class GetUserMediaImpl {
         /* Create ScreenCapture */
         VideoTrack displayTrack = null;
         VideoCapturer videoCapturer = null;
+        final String trackId = stateProvider.getNextTrackUUID();
         videoCapturer =
                 new OrientationAwareScreenCapturer(
                         mediaProjectionData,
@@ -543,6 +545,20 @@ public class GetUserMediaImpl {
                                 // After Huawei P30 and Android 10 version test, the onstop method is called, which will not affect the next process,
                                 // and there is no need to call the resulterror method
                                 //resultError("MediaProjection.Callback()", "User revoked permission to capture the screen.", result);
+
+                                // Android ended the capture itself: the user tapped "Stop sharing", or the
+                                // app's mediaProjection foreground service went away. The track carries no
+                                // picture from now on, so end it in Dart (MediaStreamTrack.onEnded).
+                                // stopCapture() unregisters this callback first, so the app stopping the
+                                // capture never gets here.
+                                Log.w(TAG, "MediaProjection stopped by the system, ending track " + trackId);
+                                ConstraintsMap params = new ConstraintsMap();
+                                params.putString("event", "mediaStreamTrackEnded");
+                                params.putString("trackId", trackId);
+                                EventChannel.EventSink sink = FlutterWebRTCPlugin.eventSink;
+                                if (sink != null) {
+                                    sink.success(params.toMap());
+                                }
                             }
                         });
         if (videoCapturer == null) {
@@ -576,7 +592,6 @@ public class GetUserMediaImpl {
         videoCapturer.startCapture(info.width, info.height, info.fps);
         Log.d(TAG, "OrientationAwareScreenCapturer.startCapture: " + info.width + "x" + info.height + "@" + info.fps);
 
-        String trackId = stateProvider.getNextTrackUUID();
         mVideoCapturers.put(trackId, info);
 
         displayTrack = pcFactory.createVideoTrack(trackId, videoSource);
