@@ -9,6 +9,7 @@ import org.webrtc.FrameCryptorAlgorithm;
 import org.webrtc.FrameCryptorFactory;
 import org.webrtc.FrameCryptorKeyProvider;
 import org.webrtc.FrameCryptorKeyDerivationAlgorithm;
+import org.webrtc.MediaStreamTrack;
 import org.webrtc.RtpReceiver;
 import org.webrtc.RtpSender;
 
@@ -213,6 +214,7 @@ public class FlutterRTCFrameCryptor {
             FrameCryptorStateObserver observer = new FrameCryptorStateObserver(stateProvider.getMessenger(), frameCryptorId);
             frameCryptor.setObserver(observer);
             frameCryptoObservers.put(frameCryptorId, observer);
+            Log.i(TAG, "created sender " + rtpSender.track().kind() + " " + frameCryptorId + ", live " + frameCryptos.size());
             ConstraintsMap paramsResult = new ConstraintsMap();
             paramsResult.putString("frameCryptorId", frameCryptorId);
             result.success(paramsResult.toMap());
@@ -233,6 +235,8 @@ public class FlutterRTCFrameCryptor {
             FrameCryptorStateObserver observer = new FrameCryptorStateObserver(stateProvider.getMessenger(), frameCryptorId);
             frameCryptor.setObserver(observer);
             frameCryptoObservers.put(frameCryptorId, observer);
+            MediaStreamTrack receiverTrack = rtpReceiver.track();
+            Log.i(TAG, "created receiver " + (receiverTrack == null ? "?" : receiverTrack.kind()) + " " + frameCryptorId + ", live " + frameCryptos.size());
             ConstraintsMap paramsResult = new ConstraintsMap();
             paramsResult.putString("frameCryptorId", frameCryptorId);
             result.success(paramsResult.toMap());
@@ -306,6 +310,7 @@ public class FlutterRTCFrameCryptor {
         frameCryptor.dispose();
         frameCryptos.remove(frameCryptorId);
         frameCryptoObservers.remove(frameCryptorId);
+        Log.i(TAG, "disposed " + frameCryptorId + ", live " + frameCryptos.size());
         ConstraintsMap paramsResult = new ConstraintsMap();
         paramsResult.putString("result", "success");
         result.success(paramsResult.toMap());
